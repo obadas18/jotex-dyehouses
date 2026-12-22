@@ -39,7 +39,7 @@ function str_(v) {
 }
 function num_(v) { const n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : 0; }
 
-const DH = { delta: 'delta', lotos: 'lotos', eqt: 'eqt', 'دلتا': 'delta', 'لوتس': 'lotos', 'الاقتصادية': 'eqt', 'الاقتصاديه': 'eqt' };
+const DH = { delta: 'delta', lotos: 'lotos', eqt: 'eqt', 'دلتا': 'delta', 'لوتس': 'lotos', 'الاقتصادية': 'eqt', 'الاقتصاديه': 'eqt', 'جوبراني تكستايل': 'eqt', 'جوبراني': 'eqt' };
 
 function build_() {
   const ss = SpreadsheetApp.getActive();
