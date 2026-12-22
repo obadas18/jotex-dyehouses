@@ -6,6 +6,7 @@
 const PASSWORD = '1234';          // ← غيّر كلمة السر هون (4 أرقام)
 const TAB = 'لوحة_المصابغ';
 const INFO_TAB = 'معلومات';
+const CLOSED_TAB = 'إذونات منتهية';   // أي إذن مكتوب هون ما بيطلع بالتطبيق
 const TZ = 'Africa/Cairo';
 const MAX_FAILS = 20;             // بعد 20 محاولة غلط بيقفل ربع ساعة
 
@@ -43,12 +44,19 @@ const DH = { delta: 'delta', lotos: 'lotos', eqt: 'eqt', 'دلتا': 'delta', '�
 function build_() {
   const ss = SpreadsheetApp.getActive();
   const rows = ss.getSheetByName(TAB).getDataRange().getValues().slice(1);
+  const closed = {};
+  const ct = ss.getSheetByName(CLOSED_TAB);
+  if (ct) ct.getDataRange().getValues().slice(1).forEach(function (r) {
+    const d = DH[str_(r[0])], n = str_(r[1]);
+    if (n) closed[(d || '*') + '|' + n] = true;
+  });
   const permits = [], byKey = {};
   rows.forEach(function (r) {
     const dh = DH[str_(r[0])];
     const permit = str_(r[1]);
     if (!dh || !permit) return;
     const key = dh + '|' + permit;
+    if (closed[key] || closed['*|' + permit]) return;
     let p = byKey[key];
     if (!p) {
       p = byKey[key] = { dh: dh, permit: permit, sent: str_(r[2]) || null, kg: num_(r[3]), factory: str_(r[4]),
