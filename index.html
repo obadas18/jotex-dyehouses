@@ -149,6 +149,31 @@ h2.sec .cnt{font-size:12px;background:#e9ebf0;color:var(--ink2);padding:1px 9px;
 footer{text-align:center;color:var(--muted);font-size:11.5px;margin-top:26px}
 .fade{animation:in .5s both}
 
+
+/* kpi tap + sheet */
+.kpi{cursor:pointer;transition:transform .15s}
+.kpi:active{transform:scale(.97)}
+.kpi .go{position:absolute;top:12px;left:12px;font-size:11px;font-weight:700;color:var(--muted)}
+#shade{position:fixed;inset:0;background:rgba(10,11,14,.45);opacity:0;pointer-events:none;transition:opacity .3s;z-index:40}
+#shade.on{opacity:1;pointer-events:auto}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--bg);border-radius:22px 22px 0 0;max-height:86vh;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .38s cubic-bezier(.2,.8,.2,1);box-shadow:0 -10px 40px rgba(0,0,0,.25);max-width:760px;margin:0 auto}
+#sheet.on{transform:none}
+#sheet .grab{width:42px;height:5px;border-radius:9px;background:#c9cdd6;margin:9px auto 4px}
+#sheet .sh{display:flex;align-items:center;gap:10px;padding:6px 16px 10px}
+#sheet .sh h3{margin:0;font-size:17px;font-weight:800}
+#sheet .sh p{margin:0;font-size:12.5px;color:var(--muted)}
+#sheet .x{margin-inline-start:auto;width:34px;height:34px;border-radius:50%;border:0;background:#e6e8ee;font-size:16px;cursor:pointer}
+#sheet .sb{overflow-y:auto;padding:0 12px calc(16px + env(safe-area-inset-bottom))}
+.it{background:var(--card);border-radius:14px;padding:11px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow);cursor:pointer;border-inline-start:4px solid var(--c,transparent);animation:in .35s both}
+.it .m{flex:1;min-width:0}
+.it .a{font-weight:800;font-size:14px}
+.it .b{font-size:12px;color:var(--muted);margin-top:1px}
+.it .r{text-align:left;font-weight:800;font-size:14px}
+.it .r small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.grp{font-size:12.5px;font-weight:800;color:var(--ink2);margin:12px 4px 6px}
+.mini{height:6px;border-radius:9px;background:#eef0f4;overflow:hidden;margin-top:6px}
+.mini div{height:100%;background:var(--c)}
+
 /* lock */
 #lock{position:fixed;inset:0;z-index:50;background:radial-gradient(120% 90% at 100% 0%,#3a3f48 0%,#1b1d22 55%,#101114 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;padding:24px;transition:opacity .45s,transform .45s}
 #lock.gone{opacity:0;transform:scale(1.04);pointer-events:none}
@@ -223,6 +248,7 @@ footer{text-align:center;color:var(--muted);font-size:11.5px;margin-top:26px}
   </div>
   <section id="permits"></section>
 
+  <div id="shade"></div><div id="sheet"><div class="grab"></div><div class="sh"><div><h3 id="shT"></h3><p id="shS"></p></div><button class="x" id="shX">✕</button></div><div class="sb" id="shB"></div></div>
   <footer>للعرض فقط · يتحدث تلقائياً من سجل الإذونات</footer>
 </main>
 
@@ -285,12 +311,12 @@ document.getElementById("upd").textContent = new Date(DATA.updated).toLocaleStri
 countUp(document.getElementById("hKg"), totalRem);
 
 const kp = [
-  {ic:"🧪",bg:"#efeaff",v:allBaths.length+pendingNoTsk.length,u:"حوض",k:"لسه بالمصابغ"},
-  {ic:"📄",bg:"#e6f7f5",v:permits.length,u:"إذن",k:"إذونات مفتوحة"},
-  {ic:"⏳",bg:"#fff4e0",v:oldest.age,u:"يوم",k:`أقدم إذن · ${oldest.permit} ${DH[oldest.dh]?.name||""}`},
-  {ic:"⚠️",bg:"#ffe7e7",v:probList.filter(x=>x.t!=="info").length,u:"",k:"ملاحظات ومشاكل",cls:"bad"}
+  {id:"baths",ic:"🧪",bg:"#efeaff",v:allBaths.length+pendingNoTsk.length,u:"حوض",k:"لسه بالمصابغ"},
+  {id:"permits",ic:"📄",bg:"#e6f7f5",v:permits.length,u:"إذن",k:"إذونات مفتوحة"},
+  {id:"age",ic:"⏳",bg:"#fff4e0",v:oldest.age,u:"يوم",k:`أقدم إذن · ${oldest.permit} ${DH[oldest.dh]?.name||""}`},
+  {id:"probs",ic:"⚠️",bg:"#ffe7e7",v:probList.filter(x=>x.t!=="info").length,u:"",k:"ملاحظات ومشاكل",cls:"bad"}
 ];
-document.getElementById("kpis").innerHTML = kp.map(k=>`<div class="kpi ${k.cls||""} fade"><div class="ic" style="background:${k.bg}">${k.ic}</div><div class="v num"><span data-n="${k.v}">0</span><small>${k.u}</small></div><div class="k">${k.k}</div></div>`).join("");
+document.getElementById("kpis").innerHTML = kp.map(k=>`<div class="kpi ${k.cls||""} fade" data-kpi="${k.id}"><span class="go">تفاصيل ‹</span><div class="ic" style="background:${k.bg}">${k.ic}</div><div class="v num"><span data-n="${k.v}">0</span><small>${k.u}</small></div><div class="k">${k.k}</div></div>`).join("");
 document.querySelectorAll("#kpis [data-n]").forEach(el=>countUp(el,+el.dataset.n));
 
 /* ---------- dyehouse cards ---------- */
@@ -380,6 +406,41 @@ function renderPermits(){
   setTimeout(()=>document.querySelectorAll(".permit .fill").forEach(f=>f.style.width=f.dataset.w+"%"),120);
 }
 renderChips(); renderPermits();
+
+/* ---------- detail sheets (tap on the four tiles) ---------- */
+const shade=document.getElementById("shade"), sheet=document.getElementById("sheet");
+function openSheet(title,sub,html){document.getElementById("shT").textContent=title;document.getElementById("shS").textContent=sub;const b=document.getElementById("shB");b.innerHTML=html;b.scrollTop=0;shade.classList.add("on");sheet.classList.add("on");history.pushState({sheet:1},"")}
+function closeSheet(fromPop){if(!sheet.classList.contains("on"))return;shade.classList.remove("on");sheet.classList.remove("on");if(!fromPop&&history.state&&history.state.sheet)history.back()}
+shade.onclick=()=>closeSheet(); document.getElementById("shX").onclick=()=>closeSheet();
+window.addEventListener("popstate",()=>closeSheet(true));
+function goPermit(key){closeSheet();setTimeout(()=>{filterExtra=null;if(!document.getElementById("p-"+key)){setDh("all")}else{renderChips()}const t=document.getElementById("p-"+key);if(t){t.classList.add("open");t.scrollIntoView({behavior:"smooth",block:"center"})}},320)}
+document.getElementById("shB").onclick=e=>{const it=e.target.closest("[data-goto]");if(it)goPermit(it.dataset.goto)};
+const dname=b=>(b.colour||"").replace(/\s*[\d\-]+\s*$/,"");
+const ageTxt=a=>`<span class="age num ${ageCls(a)}" style="font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px">${a} يوم</span>`;
+const SHEETS={
+  baths(){
+    const rows=[...allBaths.map(b=>({key:b.p.dh+"-"+b.p.permit,dh:b.p.dh,age:b.p.age,sw:swatch(b.colour),a:`${dname(b)} <span style="color:var(--muted);font-weight:700;font-size:12px">${b.code||""}</span>`,b:`إذن ${b.p.permit} · ${DH[b.p.dh].name} · ${b.status==="part"?`رجع ${fmt(b.rr)} من ${fmt(b.raw)}`:"ما رجع منه شي"}`,rem:b.rem})),
+      ...pendingNoTsk.map(p=>({key:p.dh+"-"+p.permit,dh:p.dh,age:p.age,sw:"repeating-linear-gradient(45deg,#e6e8ee 0 4px,#fff 4px 8px)",a:"بانتظار التشكيلة",b:`إذن ${p.permit} · ${DH[p.dh].name} · الألوان ما انحددت`,rem:p.kg}))].sort((x,y)=>y.age-x.age||y.rem-x.rem);
+    const tot=rows.reduce((s,r)=>s+r.rem,0);
+    openSheet("الأحواض اللي لسه بالمصابغ",`${fmt(rows.length)} حوض · ${fmt(tot)} كغ خام · الأقدم فوق`,rows.map((r,i)=>`<div class="it num" style="--c:${DH[r.dh].c};animation-delay:${Math.min(i,14)*30}ms" data-goto="${r.key}"><span class="sw" style="background:${r.sw}"></span><div class="m"><div class="a">${r.a}</div><div class="b">${r.b}</div></div><div class="r">${fmt(r.rem)}<small>كغ باقي</small></div>${ageTxt(r.age)}</div>`).join(""));
+  },
+  permits(){
+    const by=Object.keys(DH).map(id=>({id,ps:permits.filter(p=>p.dh===id).sort((a,b)=>b.age-a.age)})).filter(g=>g.ps.length);
+    openSheet("الإذونات المفتوحة",`${fmt(permits.length)} إذن · مرتبة حسب المصبغة`,by.map(g=>`<div class="grp">${DH[g.id].name} · ${fmt(g.ps.length)} إذن · ${fmt(g.ps.reduce((s,p)=>s+p.rem,0))} كغ باقي</div>`+g.ps.map((p,i)=>`<div class="it num" style="--c:${DH[p.dh].c};animation-delay:${i*30}ms" data-goto="${p.dh}-${p.permit}"><div class="m"><div class="a">إذن ${p.permit}</div><div class="b">${p.baths.length?`${fmt(p.open)} حوض مفتوح من ${fmt(p.baths.length)} · رجع ${fmt(p.pct)}٪`:"بانتظار التشكيلة"}</div>${p.baths.length?`<div class="mini"><div style="width:${p.pct}%"></div></div>`:""}</div><div class="r">${fmt(p.rem)}<small>كغ باقي</small></div>${ageTxt(p.age)}</div>`).join("")).join(""));
+  },
+  age(){
+    const ps=[...permits].sort((a,b)=>b.age-a.age);
+    const g=[["متأخر كتير · 12 يوم وأكتر",x=>x.age>=LATE_B],["انتبه · 7 لـ 11 يوم",x=>x.age>=LATE_W&&x.age<LATE_B],["ضمن الوقت · أقل من 7 أيام",x=>x.age<LATE_W]];
+    openSheet("الإذونات حسب العمر",`الأقدم: إذن ${oldest.permit} ${DH[oldest.dh].name} من ${oldest.age} يوم`,g.map(([l,f])=>{const r=ps.filter(f);return r.length?`<div class="grp">${l} · ${fmt(r.length)}</div>`+r.map((p,i)=>`<div class="it num" style="--c:${DH[p.dh].c};animation-delay:${i*30}ms" data-goto="${p.dh}-${p.permit}"><div class="m"><div class="a">إذن ${p.permit} · ${DH[p.dh].name}</div><div class="b">راح ${fdate(p.sent)} · ${p.recRaw?`رجع ${fmt(p.pct)}٪`:"ما رجع منه شي"}</div></div><div class="r">${fmt(p.rem)}<small>كغ باقي</small></div>${ageTxt(p.age)}</div>`).join(""):""}).join(""));
+  },
+  probs(){
+    const real=probList.filter(f=>f.t!=="info"), wait=probList.filter(f=>f.t==="info");
+    const item=(f,i)=>`<div class="it num" style="--c:${DH[f.p.dh].c};animation-delay:${i*30}ms" data-goto="${f.p.dh}-${f.p.permit}"><div class="pi" style="background:${PI[f.t][0]};width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none">${PI[f.t][1]}</div><div class="m"><div class="a">إذن ${f.p.permit} · ${DH[f.p.dh].name}</div><div class="b">${f.x}${f.t==="info"?` · ${fmt(f.p.kg)} كغ`:""}</div></div>${ageTxt(f.p.age)}</div>`;
+    openSheet("ملاحظات ومشاكل",`${fmt(real.length)} مشكلة · ${fmt(wait.length)} إذن بانتظار التشكيلة`,(real.length?`<div class="grp">تحتاج متابعة</div>`+real.map(item).join(""):`<div class="empty">ما في مشاكل 👌</div>`)+(wait.length?`<div class="grp">بانتظار التشكيلة</div>`+wait.map(item).join(""):""));
+  }
+};
+document.querySelectorAll(".kpi").forEach(k=>k.onclick=()=>SHEETS[k.dataset.kpi]());
+
 
 function countUp(el,to){const t0=performance.now(),d=1100;function f(t){const k=Math.min(1,(t-t0)/d),e=1-Math.pow(1-k,3);el.textContent=fmt(to*e);if(k<1)requestAnimationFrame(f)}requestAnimationFrame(f)}
 
