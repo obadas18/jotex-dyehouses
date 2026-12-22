@@ -204,7 +204,7 @@ footer{text-align:center;color:var(--muted);font-size:11.5px;margin-top:26px}
     <div class="panel">
       <h3>الباقي حسب المصبغة <span>كيلو خام</span></h3>
       <div class="bars" id="barsDh"></div>
-      <div class="legend"><span><i style="background:var(--ok,#cfd3dc)"></i>رجع</span><span><i style="background:#14161a"></i>لسه</span></div>
+      <div class="legend"><span><i style="background:var(--ok,#cfd3dc)"></i>رجع</span><span><i style="background:linear-gradient(90deg,#6d5dfc,#ec4899,#0ea5a4)"></i>لسه</span></div>
     </div>
     <div class="panel">
       <h3>أعمار الأحواض <span>كم يوم صار لها بالمصبغة</span></h3>
@@ -320,7 +320,7 @@ document.querySelectorAll(".dh").forEach(el=>el.onclick=()=>{ setDh(filterDh===e
 const maxSent = Math.max(...dhStats.map(d=>d.sent),1);
 document.getElementById("barsDh").innerHTML = dhStats.map(d=>`
   <div class="row"><b>${DH[d.id].name}</b><div class="track"><div class="fill" style="background:#cfd3dc" data-w="${d.rec/maxSent*100}"></div><div class="fill" style="background:${DH[d.id].hex}" data-w="${d.rem/maxSent*100}"></div></div><span class="val num">${fmt(d.rem)}</span></div>`).join("");
-const buckets=[["٠–٣",0,3],["٤–٧",4,7],["٨–١٤",8,14],["+١٥",15,999]];
+const buckets=[["0–3",0,3],["4–7",4,7],["8–14",8,14],["15+",15,999]];
 const agingItems = [...allBaths.map(b=>({dh:b.p.dh,age:b.p.age})), ...pendingNoTsk.map(p=>({dh:p.dh,age:p.age}))];
 const bk = buckets.map(([l,a,z])=>{const it=agingItems.filter(x=>x.age>=a&&x.age<=z);return{l,n:it.length,by:Object.keys(DH).map(id=>it.filter(x=>x.dh===id).length)}});
 const maxB = Math.max(...bk.map(b=>b.n),1);
