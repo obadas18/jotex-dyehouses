@@ -135,6 +135,13 @@ h2.sec .cnt{font-size:12px;background:#e9ebf0;color:var(--ink2);padding:1px 9px;
 .grid4 small{display:block;font-size:10.5px;color:var(--muted);font-weight:600}
 .grid4 b{font-size:13.5px;font-weight:800}
 .grid4 .rem b{color:var(--bad)}
+.tot{background:#1b1d22;color:#fff;border-radius:14px;padding:11px 10px;margin-top:10px}
+.tot .tt{font-weight:800;font-size:13.5px}
+.grid5{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:8px}
+.grid5 div{background:rgba(255,255,255,.09);border-radius:10px;padding:6px 2px;text-align:center}
+.grid5 small{display:block;font-size:10.5px;color:#b9bec8;font-weight:600}
+.grid5 b{font-size:12.5px;font-weight:800}
+.grid5 .rem b{color:#fca5a5}
 .rc{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
 .rc .r{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);padding:3px 0}
 .rc .r span:first-child{color:var(--muted)}
@@ -290,7 +297,13 @@ const permits = DATA.permits.map(p=>{
   });
   const sentRaw = p.baths.length ? baths.reduce((s,b)=>s+b.raw,0) : p.kg;
   const recRaw = baths.reduce((s,b)=>s+b.rr,0);
-  const rem = p.baths.length ? baths.reduce((s,b)=>s+b.rem,0) : p.kg;
+  // الباقي والتسكير على مجموع الإذن كله، مو كل لون لحاله. لون ما رجع منه شي بيضل مخلي الإذن مفتوح
+  const recReady = baths.reduce((s,b)=>s+b.rd,0);
+  const rolls = baths.reduce((s,b)=>s+b.rl,0);
+  const waitRaw = baths.reduce((s,b)=>s+(b.status==="wait"?b.raw:0),0);
+  const allDone = baths.every(b=>b.status==="done");
+  const totRem = Math.max(0, sentRaw - Math.max(recRaw, recReady), waitRaw);
+  const rem = !p.baths.length ? p.kg : (allDone || (!waitRaw && totRem <= Math.max(30, sentRaw*0.02))) ? 0 : totRem;
   const open = baths.filter(b=>b.status!=="done").length;
   const flags = [];
   if(!p.baths.length) flags.push({t:"info",x:"بانتظار التشكيلة"});
@@ -298,7 +311,7 @@ const permits = DATA.permits.map(p=>{
   baths.forEach(b=>{ if(b.rr>50 && Math.abs(b.loss)>=4) flags.push({t:"bad",x:`${b.colour}: الجاهز ${b.loss>0?"+":""}${fmt(b.loss,1)}٪ عن الخام`,b}) });
   if(age>=LATE_B && recRaw===0) flags.push({t:"bad",x:"ما رجع منه شي"});
   if(p.note) flags.push({t:"warn",x:p.note});
-  return {...p, age, baths, sentRaw, recRaw, rem, open, flags, pct: sentRaw? Math.min(100,recRaw/sentRaw*100):0};
+  return {...p, age, baths, sentRaw, recRaw, recReady, rolls, rem, open, flags, pct: sentRaw? Math.min(100,recRaw/sentRaw*100):0};
 }).filter(p=>p.rem>0.5);
 
 const allBaths = permits.flatMap(p=>p.baths.filter(b=>b.status!=="done").map(b=>({...b,p})));
@@ -386,6 +399,11 @@ function bathHtml(b){
     ${b.note?`<div class="note">📝 ${b.note}</div>`:""}
   </div>`;
 }
+function totalsHtml(title,ps){
+  const s=k=>ps.reduce((a,p)=>a+p[k],0);
+  return `<div class="tot num"><div class="tt">${title}</div><div class="grid5">
+    <div><small>خام راح</small><b>${fmt(s("sentRaw"))}</b></div><div><small>خام رجع</small><b>${fmt(s("recRaw"))}</b></div><div><small>جاهز</small><b>${fmt(s("recReady"),1)}</b></div><div><small>توب</small><b>${fmt(s("rolls"))}</b></div><div class="rem"><small>باقي</small><b>${fmt(s("rem"))}</b></div></div></div>`;
+}
 function renderPermits(){
   const q=document.getElementById("q").value.trim();
   let ps=permits.filter(p=>(filterDh==="all"||p.dh===filterDh)
@@ -402,8 +420,8 @@ function renderPermits(){
       <div class="pills num"><span class="pill">${fmt(p.open)} حوض مفتوح من ${fmt(p.baths.length)}</span><span class="pill">باقي ${fmt(p.rem)} كغ</span>${p.flags.map(f=>`<span class="pill ${f.t}">${f.x}</span>`).join("")}</div>`
       :`<div class="pills"><span class="pill info">بانتظار التشكيلة · الألوان ما انحددت</span></div>`}
     </div>
-    <div class="pb"><div><div class="baths">${p.baths.length?p.baths.map(bathHtml).join(""):`<div class="empty">الخام بالمصبغة وما انحددت ألوانه لسه</div>`}</div></div></div>
-  </article>`).join("") : `<div class="empty">ما في نتائج</div>`;
+    <div class="pb"><div><div class="baths">${p.baths.length?p.baths.map(bathHtml).join("")+totalsHtml(`إجمالي إذن ${p.permit}`,[p]):`<div class="empty">الخام بالمصبغة وما انحددت ألوانه لسه</div>`}</div></div></div>
+  </article>`).join("")+totalsHtml(`إجمالي الكشف · ${fmt(ps.length)} إذن`,ps) : `<div class="empty">ما في نتائج</div>`;
   document.querySelectorAll(".permit .ph").forEach(h=>h.onclick=()=>h.parentElement.classList.toggle("open"));
   setTimeout(()=>document.querySelectorAll(".permit .fill").forEach(f=>f.style.width=f.dataset.w+"%"),120);
 }
