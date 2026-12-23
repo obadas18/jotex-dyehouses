@@ -20,8 +20,10 @@ param(
   [string]$Workbook,
   [string]$Url,
   [switch]$DryRun,         # read the workbook and print what would be sent, send nothing
-  [switch]$IfChanged       # for the scheduled task: sync only if the workbook changed since the last good sync,
-                           # and only when it is closed in Excel and saved more than 30 seconds ago
+  [switch]$IfChanged,      # sync only if the workbook changed since the last good sync,
+                           # and only when it is closed in Excel and saved more than SettleSeconds ago
+  [int]$SettleSeconds = 30,
+  [switch]$AllowOpen       # with -IfChanged: also sync a workbook that is still open in Excel (it is saved, we read a copy)
 )
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
@@ -191,12 +193,15 @@ try {
     if ($last -eq $stamp) { exit 0 }                                   # nothing new: silent
     $owner = Join-Path $fi.DirectoryName ('~$' + $fi.Name.Substring([Math]::Min(2, $fi.Name.Length - 1)))
     $owner2 = Join-Path $fi.DirectoryName ('~$' + $fi.Name)
-    if ((Test-Path -LiteralPath $owner) -or (Test-Path -LiteralPath $owner2)) { exit 0 }   # open in Excel: wait
-    if (((Get-Date).ToUniversalTime() - $fi.LastWriteTimeUtc).TotalSeconds -lt 30) { exit 0 }   # just saved: wait
-    try { $fs = [IO.File]::Open($cfg.workbook, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read); $fs.Close() }
-    catch { exit 0 }                                                   # someone is writing it: wait
+    if (-not $AllowOpen -and ((Test-Path -LiteralPath $owner) -or (Test-Path -LiteralPath $owner2))) { exit 0 }   # open in Excel: wait
+    if (((Get-Date).ToUniversalTime() - $fi.LastWriteTimeUtc).TotalSeconds -lt $SettleSeconds) { exit 0 }   # just saved: wait
+    if (-not $AllowOpen) {
+      try { $fs = [IO.File]::Open($cfg.workbook, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read); $fs.Close() }
+      catch { exit 0 }                                                 # someone is writing it: wait
+    }
   }
-  $sheets = Read-Workbook $cfg.workbook
+  try { $sheets = Read-Workbook $cfg.workbook }
+  catch { if ($IfChanged -and $_.Exception -is [IO.IOException]) { exit 0 } else { throw } }   # locked right now: try again later
   foreach ($n in $SheetNames) { if (-not $sheets.Contains($n)) { throw "Sheet '$n' not found in the workbook" } }
   $parts = @()
   foreach ($n in $SheetNames) { $parts += ((Json-Str $n) + ':' + (Grid-Json $sheets[$n])) }
