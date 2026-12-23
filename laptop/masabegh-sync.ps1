@@ -19,7 +19,9 @@ param(
   [switch]$Setup,
   [string]$Workbook,
   [string]$Url,
-  [switch]$DryRun          # read the workbook and print what would be sent, send nothing
+  [switch]$DryRun,         # read the workbook and print what would be sent, send nothing
+  [switch]$IfChanged       # for the scheduled task: sync only if the workbook changed since the last good sync,
+                           # and only when it is closed in Excel and saved more than 30 seconds ago
 )
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
@@ -27,6 +29,7 @@ $Inv = [Globalization.CultureInfo]::InvariantCulture
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ConfigPath = Join-Path $Here 'masabegh-sync.config.json'
 $LogPath = Join-Path $Here 'masabegh-sync.log'
+$StatePath = Join-Path $Here 'masabegh-sync.state'
 $SheetNames = @('Delta', 'LOTOS', 'aktsadia')
 $MaxCol = 20   # columns A..T
 
@@ -180,6 +183,19 @@ try {
   $cfg = Read-Config
   if (-not $cfg.key -or -not $cfg.url -or -not $cfg.workbook) { throw "Config is missing workbook, url or key" }
   if (-not (Test-Path -LiteralPath $cfg.workbook)) { throw ("Workbook not found: " + $cfg.workbook) }
+  $fi = Get-Item -LiteralPath $cfg.workbook
+  $stamp = $fi.LastWriteTimeUtc.Ticks.ToString($Inv) + ':' + $fi.Length.ToString($Inv)
+  if ($IfChanged) {
+    $last = ''
+    if (Test-Path -LiteralPath $StatePath) { $last = ([IO.File]::ReadAllText($StatePath)).Trim() }
+    if ($last -eq $stamp) { exit 0 }                                   # nothing new: silent
+    $owner = Join-Path $fi.DirectoryName ('~$' + $fi.Name.Substring([Math]::Min(2, $fi.Name.Length - 1)))
+    $owner2 = Join-Path $fi.DirectoryName ('~$' + $fi.Name)
+    if ((Test-Path -LiteralPath $owner) -or (Test-Path -LiteralPath $owner2)) { exit 0 }   # open in Excel: wait
+    if (((Get-Date).ToUniversalTime() - $fi.LastWriteTimeUtc).TotalSeconds -lt 30) { exit 0 }   # just saved: wait
+    try { $fs = [IO.File]::Open($cfg.workbook, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read); $fs.Close() }
+    catch { exit 0 }                                                   # someone is writing it: wait
+  }
   $sheets = Read-Workbook $cfg.workbook
   foreach ($n in $SheetNames) { if (-not $sheets.Contains($n)) { throw "Sheet '$n' not found in the workbook" } }
   $parts = @()
@@ -201,6 +217,7 @@ try {
   $res = $text | ConvertFrom-Json
   if (-not $res.ok) { throw ("Apps Script said: " + $res.error + $(if ($res.error -eq 'key') { ' (SYNC_KEY in Code.gs does not match the config, or the new version is not deployed)' } else { '' })) }
   Write-Log ("OK  open permits: {0}  rows: {1}  [{2}]" -f $res.permits, $res.rows, (($res.list) -join ', '))
+  try { [IO.File]::WriteAllText($StatePath, $stamp) } catch {}
   exit 0
 } catch {
   Write-Log ("FAILED  " + $_.Exception.Message + "  (line " + $_.InvocationInfo.ScriptLineNumber + ")")
