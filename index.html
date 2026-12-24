@@ -414,7 +414,9 @@ function renderPermits(){
   let ps=permits.filter(p=>(filterDh==="all"||p.dh===filterDh)
     &&(!filterExtra||(filterExtra==="late"?p.age>=LATE_W:p.flags.some(f=>f.t!=="info")))
     &&(!q||String(p.permit).includes(q)||p.baths.some(b=>(b.colour+" "+b.code).includes(q))||(p.factory||"").includes(q)));
-  ps.sort((a,b)=>b.age-a.age);
+  // الأجدد فوق (أقل أيام)، والقديم تحت، واللي بدون تاريخ بالآخر. نفس الأيام: رقم الإذن الأكبر أول
+  ps.sort((a,b)=>{const ua=a.age<0,ub=b.age<0; if(ua!==ub) return ua?1:-1;
+    return a.age-b.age || (parseFloat(b.permit)||0)-(parseFloat(a.permit)||0) || String(a.dh+a.permit).localeCompare(String(b.dh+b.permit));});
   document.getElementById("pCnt").textContent=fmt(ps.length);
   document.getElementById("permits").innerHTML = ps.length? ps.map((p,i)=>`
   <article class="permit" id="p-${p.dh}-${p.permit}" style="--c:${DH[p.dh].c};animation-delay:${i*45}ms">
