@@ -110,6 +110,7 @@ h2.sec .cnt{font-size:12px;background:#e9ebf0;color:var(--ink2);padding:1px 9px;
 .age.w{background:#fff4e0;color:#b45309}.age.b{background:#ffe7e7;color:#c0262c}
 .ph .l2{font-size:12.5px;color:var(--muted);margin-top:3px}
 .ph .l2 b{color:var(--ink2)}
+.ph .l2 .tw{color:var(--ink);background:color-mix(in srgb,var(--c) 10%,#fff);padding:1px 7px;border-radius:7px}
 .prog{display:flex;align-items:center;gap:10px;margin-top:10px}
 .prog .track{flex:1;height:9px;border-radius:999px;background:#f0f1f5;overflow:hidden}
 .prog .fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 60%,#fff));transition:width 1s cubic-bezier(.2,.8,.2,1)}
@@ -326,7 +327,7 @@ const permits = DATA.permits.map(p=>{
   baths.forEach(b=>{ if(b.rr>50 && Math.abs(b.loss)>=4) flags.push({t:"bad",x:`${b.colour}: الجاهز ${b.loss>0?"+":""}${fmt(b.loss,1)}٪ عن الخام`,b}) });
   if(age>=LATE_B && recRaw===0) flags.push({t:"bad",x:"ما رجع منه شي"});
   if(p.note) flags.push({t:"warn",x:p.note});
-  return {...p, age, baths, sentRaw, recRaw, recReady, rolls, rem, open, flags, pct: sentRaw? Math.min(100,recRaw/sentRaw*100):0};
+  return {...p, age, baths, bathSum, sentRaw, recRaw, recReady, rolls, rem, open, flags, pct: sentRaw? Math.min(100,recRaw/sentRaw*100):0};
 }).filter(p=>p.rem>0.5);
 
 const allBaths = permits.flatMap(p=>p.baths.filter(b=>b.status!=="done").map(b=>({...b,p})));
@@ -432,7 +433,7 @@ function renderPermits(){
   <article class="permit" id="p-${p.dh}-${p.permit}" style="--c:${DH[p.dh].c};animation-delay:${i*45}ms">
     <div class="ph">
       <div class="l1"><span class="pn num">إذن ${p.permit}</span><span class="tag">${DH[p.dh].name}</span><span class="age num ${ageCls(p.age)}">${ageLabel(p.age)}</span><span class="chev">▾</span></div>
-      <div class="l2 num">راح ${fdate(p.sent)} · <b>${fmt(p.kg,1)} كغ</b> · ${p.factory}${p.machine?` · ${p.machine}`:""}</div>
+      <div class="l2 num"><b class="tw">${p.baths.length?`تشكيلة ${fmt(p.bathSum,1)} كغ`:`وزن الإذن ${fmt(p.kg,1)} كغ`}</b> · راح ${fdate(p.sent)} · ${p.factory}${p.machine?` · ${p.machine}`:""}</div>
       ${p.baths.length?`<div class="prog"><div class="track"><div class="fill" data-w="${p.pct}"></div></div><span class="pp num">${fmt(p.pct)}٪</span></div>
       <div class="pills num"><span class="pill">${fmt(p.open)} حوض مفتوح من ${fmt(p.baths.length)}</span><span class="pill">باقي ${fmt(p.rem)} كغ</span>${p.flags.map(f=>`<span class="pill ${f.t}">${f.x}</span>`).join("")}</div>`
       :`<div class="pills"><span class="pill info">بانتظار التشكيلة · الألوان ما انحددت</span></div>`}
