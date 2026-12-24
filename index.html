@@ -182,6 +182,14 @@ footer{text-align:center;color:var(--muted);font-size:11.5px;margin-top:26px}
 .it .b{font-size:12px;color:var(--muted);margin-top:1px}
 .it .r{text-align:left;font-weight:800;font-size:14px}
 .it .r small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.shf{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none;position:sticky;top:0;background:var(--bg);z-index:1}
+.shf::-webkit-scrollbar{display:none}
+.shc{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:7px 12px;font:inherit;cursor:pointer;text-align:right;display:flex;flex-direction:column;gap:1px;transition:.2s}
+.shc b{font-size:13px;font-weight:800;color:var(--ink);display:flex;align-items:center;gap:5px}
+.shc b:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.shc small{font-size:11px;color:var(--muted);font-weight:700;white-space:nowrap}
+.shc.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,#fff)}
+@media(max-width:400px){.shc{padding:6px 9px}.shc small{font-size:10.5px}}
 .grp{font-size:12.5px;font-weight:800;color:var(--ink2);margin:12px 4px 6px}
 .mini{height:6px;border-radius:9px;background:#eef0f4;overflow:hidden;margin-top:6px}
 .mini div{height:100%;background:var(--c)}
@@ -300,19 +308,21 @@ const permits = DATA.permits.map(p=>{
     const loss = rr>0 ? (rd-rr)/rr*100 : 0;
     return {...b, rr, rd, rl, rem: closed?0:rem, status, last, loss};
   });
-  const sentRaw = p.baths.length ? baths.reduce((s,b)=>s+b.raw,0) : p.kg;
+  // خام راح = وزن الإذن متل ما طلع من المصنع. إذا الإذن ما إله وزن، مجموع أوزان الألوان
+  const bathSum = baths.reduce((s,b)=>s+b.raw,0);
+  const sentRaw = p.kg>0 ? p.kg : bathSum;
   const recRaw = baths.reduce((s,b)=>s+b.rr,0);
   // الباقي والتسكير على مجموع الإذن كله، مو كل لون لحاله. لون ما رجع منه شي بيضل مخلي الإذن مفتوح
   const recReady = baths.reduce((s,b)=>s+b.rd,0);
   const rolls = baths.reduce((s,b)=>s+b.rl,0);
   const waitRaw = baths.reduce((s,b)=>s+(b.status==="wait"?b.raw:0),0);
   const allDone = baths.every(b=>b.status==="done");
-  const totRem = Math.max(0, sentRaw - Math.max(recRaw, recReady), waitRaw);
+  const totRem = Math.max(0, sentRaw - Math.max(recRaw, recReady), Math.min(waitRaw, sentRaw));
   const rem = !p.baths.length ? p.kg : (allDone || (!waitRaw && totRem <= Math.max(30, sentRaw*0.02))) ? 0 : totRem;
   const open = baths.filter(b=>b.status!=="done").length;
   const flags = [];
   if(!p.baths.length) flags.push({t:"info",x:"بانتظار التشكيلة"});
-  if(p.baths.length && Math.abs(p.kg - sentRaw) > Math.max(15,p.kg*0.01)) flags.push({t:"warn",x:`فرق وزن الإذن ${fmt(p.kg-sentRaw,1)} كغ`});
+  if(p.baths.length && p.kg>0 && Math.abs(p.kg - bathSum) > Math.max(15,p.kg*0.01)) flags.push({t:"warn",x:`فرق وزن الإذن ${fmt(p.kg-bathSum,1)} كغ`});
   baths.forEach(b=>{ if(b.rr>50 && Math.abs(b.loss)>=4) flags.push({t:"bad",x:`${b.colour}: الجاهز ${b.loss>0?"+":""}${fmt(b.loss,1)}٪ عن الخام`,b}) });
   if(age>=LATE_B && recRaw===0) flags.push({t:"bad",x:"ما رجع منه شي"});
   if(p.note) flags.push({t:"warn",x:p.note});
@@ -441,15 +451,21 @@ function closeSheet(fromPop){if(!sheet.classList.contains("on"))return;shade.cla
 shade.onclick=()=>closeSheet(); document.getElementById("shX").onclick=()=>closeSheet();
 window.addEventListener("popstate",()=>closeSheet(true));
 function goPermit(key){closeSheet();setTimeout(()=>{filterExtra=null;if(!document.getElementById("p-"+key)){setDh("all")}else{renderChips()}const t=document.getElementById("p-"+key);if(t){t.classList.add("open");t.scrollIntoView({behavior:"smooth",block:"center"})}},320)}
-document.getElementById("shB").onclick=e=>{const it=e.target.closest("[data-goto]");if(it)goPermit(it.dataset.goto)};
+document.getElementById("shB").onclick=e=>{const f=e.target.closest("[data-dhf]");if(f&&SHEETS._bathFilter){SHEETS._bathFilter(f.dataset.dhf);return}const it=e.target.closest("[data-goto]");if(it)goPermit(it.dataset.goto)};
 const dname=b=>(b.colour||"").replace(/\s*[\d\-]+\s*$/,"");
 const ageTxt=a=>`<span class="age num ${ageCls(a)}" style="font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px">${ageLabel(a)}</span>`;
 const SHEETS={
   baths(){
     const rows=[...allBaths.map(b=>({key:b.p.dh+"-"+b.p.permit,dh:b.p.dh,age:b.p.age,sw:swatch(b.colour),a:`${dname(b)} <span style="color:var(--muted);font-weight:700;font-size:12px">${b.code||""}</span>`,b:`إذن ${b.p.permit} · ${DH[b.p.dh].name} · ${b.status==="part"?`رجع ${fmt(b.rr)} من ${fmt(b.raw)}`:"ما رجع منه شي"}`,rem:b.rem})),
       ...pendingNoTsk.map(p=>({key:p.dh+"-"+p.permit,dh:p.dh,age:p.age,sw:"repeating-linear-gradient(45deg,#e6e8ee 0 4px,#fff 4px 8px)",a:"بانتظار التشكيلة",b:`إذن ${p.permit} · ${DH[p.dh].name} · الألوان ما انحددت`,rem:p.kg}))].sort((x,y)=>y.age-x.age||y.rem-x.rem);
-    const tot=rows.reduce((s,r)=>s+r.rem,0);
-    openSheet("الأحواض اللي لسه بالمصابغ",`${fmt(rows.length)} حوض · ${fmt(tot)} كغ خام · الأقدم فوق`,rows.map((r,i)=>`<div class="it num" style="--c:${DH[r.dh].c};animation-delay:${Math.min(i,14)*30}ms" data-goto="${r.key}"><span class="sw" style="background:${r.sw}"></span><div class="m"><div class="a">${r.a}</div><div class="b">${r.b}</div></div><div class="r">${fmt(r.rem)}<small>كغ باقي</small></div>${ageTxt(r.age)}</div>`).join(""));
+    // أزرار المصابغ فوق القائمة: الكل + كل مصبغة فيها أحواض
+    const groups=[["all","الكل",rows],...Object.keys(DH).map(id=>[id,DH[id].name,rows.filter(r=>r.dh===id)]).filter(g=>g[2].length)];
+    const sum=rs=>rs.reduce((s,r)=>s+r.rem,0);
+    const sub=rs=>`${fmt(rs.length)} حوض · ${fmt(sum(rs))} كغ خام · الأقدم فوق`;
+    const list=rs=>rs.map((r,i)=>`<div class="it num" style="--c:${DH[r.dh].c};animation-delay:${Math.min(i,14)*30}ms" data-goto="${r.key}"><span class="sw" style="background:${r.sw}"></span><div class="m"><div class="a">${r.a}</div><div class="b">${r.b}</div></div><div class="r">${fmt(r.rem)}<small>كغ باقي</small></div>${ageTxt(r.age)}</div>`).join("")||`<div class="empty">ما في أحواض</div>`;
+    const bar=`<div class="shf" id="shf">${groups.map(([k,l,rs],i)=>`<button class="shc${i?"":" on"}" data-dhf="${k}" style="--c:${k==="all"?"var(--ink)":DH[k].c}"><b>${l}</b><small class="num">${fmt(rs.length)} حوض · ${fmt(sum(rs))} كغ</small></button>`).join("")}</div>`;
+    openSheet("الأحواض اللي لسه بالمصابغ",sub(rows),bar+`<div id="bathList">${list(rows)}</div>`);
+    SHEETS._bathFilter=k=>{const g=groups.find(x=>x[0]===k); if(!g)return; document.querySelectorAll("#shf .shc").forEach(b=>b.classList.toggle("on",b.dataset.dhf===k)); document.getElementById("bathList").innerHTML=list(g[2]); document.getElementById("shS").textContent=sub(g[2]);};
   },
   permits(){
     const by=Object.keys(DH).map(id=>({id,ps:permits.filter(p=>p.dh===id).sort((a,b)=>b.age-a.age)})).filter(g=>g.ps.length);
